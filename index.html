@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>為替レート一覧</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: #f0f2f5;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 40px 16px;
+      color: #1a1a2e;
+    }
+
+    h1 {
+      font-size: 1.6rem;
+      font-weight: 700;
+      margin-bottom: 6px;
+    }
+
+    .subtitle {
+      font-size: 0.85rem;
+      color: #666;
+      margin-bottom: 32px;
+    }
+
+    /* ── 換算セクション ── */
+    .converter {
+      background: white;
+      border-radius: 16px;
+      padding: 24px 28px;
+      box-shadow: 0 2px 12px rgba(0,0,0,0.07);
+      width: 100%;
+      max-width: 860px;
+      margin-bottom: 28px;
+    }
+
+    .converter h2 {
+      font-size: 1rem;
+      font-weight: 600;
+      margin-bottom: 16px;
+      color: #444;
+    }
+
+    .input-row {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 16px;
+      flex-wrap: wrap;
+    }
+
+    .input-group {
+      display: flex;
+      align-items: center;
+      border: 1.5px solid #dde1e9;
+      border-radius: 10px;
+      overflow: hidden;
+      flex: 1;
+      min-width: 180px;
+      background: #fafbfc;
+      transition: border-color 0.2s;
+    }
+
+    .input-group:focus-within {
+      border-color: #4a6fa5;
+      background: white;
+    }
+
+    .input-group select {
+      border: none;
+      background: transparent;
+      padding: 10px 10px 10px 12px;
+      font-size: 0.95rem;
+      font-weight: 600;
+      color: #1a1a2e;
+      cursor: pointer;
+      outline: none;
+    }
+
+    .input-group input[type="number"] {
+      border: none;
+      background: transparent;
+      padding: 10px 12px;
+      font-size: 1rem;
+      flex: 1;
+      outline: none;
+      color: #1a1a2e;
+      min-width: 0;
+    }
+
+    /* スピナー非表示 */
+    input[type=number]::-webkit-inner-spin-button,
+    input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; }
+
+    .result-area {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .result-card {
+      flex: 1;
+      min-width: 160px;
+      background: #f4f7fb;
+      border-radius: 10px;
+      padding: 14px 16px;
+    }
+
+    .result-label {
+      font-size: 0.78rem;
+      color: #888;
+      margin-bottom: 4px;
+    }
+
+    .result-value {
+      font-size: 1.25rem;
+      font-weight: 700;
+      color: #1a1a2e;
+    }
+
+    .result-sub {
+      font-size: 0.78rem;
+      color: #aaa;
+      margin-top: 2px;
+    }
+
+    /* ── 手数料行 ── */
+    .fee-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-top: 12px;
+      flex-wrap: wrap;
+    }
+
+    .fee-checkbox-label {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.9rem;
+      color: #555;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .fee-checkbox-label input[type="checkbox"] {
+      width: 16px;
+      height: 16px;
+      cursor: pointer;
+      accent-color: #4a6fa5;
+    }
+
+    .fee-input-group {
+      display: flex;
+      align-items: center;
+      border: 1.5px solid #dde1e9;
+      border-radius: 8px;
+      overflow: hidden;
+      background: #fafbfc;
+      transition: border-color 0.2s, opacity 0.2s;
+    }
+
+    .fee-input-group:focus-within { border-color: #4a6fa5; background: white; }
+    .fee-input-group.disabled { opacity: 0.4; pointer-events: none; }
+
+    .fee-input-group input[type="number"] {
+      border: none;
+      background: transparent;
+      padding: 7px 4px 7px 10px;
+      font-size: 0.9rem;
+      width: 64px;
+      outline: none;
+      color: #1a1a2e;
+    }
+
+    .fee-input-group span {
+      padding: 7px 10px 7px 2px;
+      font-size: 0.9rem;
+      color: #888;
+    }
+
+    .fee-badge {
+      font-size: 0.72rem;
+      background: #fff3cd;
+      color: #856404;
+      border-radius: 4px;
+      padding: 2px 6px;
+      font-weight: 600;
+    }
+
+    .result-sub-fee {
+      font-size: 0.72rem;
+      color: #e67e22;
+      margin-top: 2px;
+    }
+
+    /* ── レート一覧 ── */
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 16px;
+      width: 100%;
+      max-width: 860px;
+    }
+
+    .card {
+      background: white;
+      border-radius: 14px;
+      padding: 24px;
+      box-shadow: 0 2px 12px rgba(0,0,0,0.06);
+    }
+
+    .card-header {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+
+    .flag { font-size: 1.8rem; }
+
+    .currency-name { font-size: 1.1rem; font-weight: 600; }
+    .currency-code { font-size: 0.8rem; color: #888; }
+
+    .rate-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 0;
+      border-bottom: 1px solid #f0f0f0;
+    }
+
+    .rate-row:last-child { border-bottom: none; }
+
+    .rate-label { font-size: 0.9rem; color: #555; }
+    .rate-value { font-size: 1rem; font-weight: 600; color: #1a1a2e; }
+
+    .status {
+      margin-top: 28px;
+      font-size: 0.8rem;
+      color: #aaa;
+      text-align: center;
+    }
+
+    .loading { color: #666; font-size: 0.95rem; margin-top: 60px; }
+
+    .error {
+      color: #e74c3c;
+      background: #ffeaea;
+      padding: 12px 20px;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      margin-top: 20px;
+    }
+
+    button {
+      margin-top: 20px;
+      padding: 10px 24px;
+      background: #4a6fa5;
+      color: white;
+      border: none;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+
+    button:hover { background: #3a5a8f; }
+    button:disabled { background: #aaa; cursor: not-allowed; }
+
+    .section-title {
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: #888;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin-bottom: 12px;
+      width: 100%;
+      max-width: 860px;
+    }
+  </style>
+</head>
+<body>
+
+  <h1>為替レート一覧</h1>
+  <div class="subtitle" id="updated-at">読み込み中...</div>
+
+  <!-- 通貨換算 -->
+  <div class="converter" id="converter" style="display:none">
+    <h2>金額を入力して換算</h2>
+    <div class="input-row">
+      <div class="input-group">
+        <select id="from-currency">
+          <option value="USD">🇺🇸 USD</option>
+          <option value="EUR">🇪🇺 EUR</option>
+          <option value="JPY">🇯🇵 JPY</option>
+        </select>
+        <input type="number" id="amount-input" placeholder="金額を入力" min="0" step="any">
+      </div>
+    </div>
+    <div class="fee-row">
+      <label class="fee-checkbox-label">
+        <input type="checkbox" id="fee-enabled">
+        カード手数料を加算
+      </label>
+      <div class="fee-input-group disabled" id="fee-input-group">
+        <input type="number" id="fee-percent" value="1.6" min="0" max="100" step="0.1">
+        <span>%</span>
+      </div>
+    </div>
+    <div class="result-area" id="result-area"></div>
+  </div>
+
+  <!-- レート一覧 -->
+  <div class="section-title" id="rate-section-title" style="display:none">基準レート</div>
+  <div id="content">
+    <div class="loading">レートを取得中...</div>
+  </div>
+
+  <button id="reload-btn" onclick="fetchRates()" disabled>更新</button>
+
+  <div class="status">データ提供: <a href="https://www.exchangerate-api.com" target="_blank">Open Exchange Rates API</a></div>
+
+<script>
+  const CURRENCIES = [
+    { code: 'USD', name: '米ドル',  flag: '🇺🇸' },
+    { code: 'EUR', name: 'ユーロ',  flag: '🇪🇺' },
+    { code: 'JPY', name: '日本円',  flag: '🇯🇵' },
+  ];
+
+  let ratesData = null; // rates[base][target] = value
+
+  function formatAmount(code, value) {
+    if (code === 'JPY') {
+      return value.toLocaleString('ja-JP', { maximumFractionDigits: 0 });
+    }
+    return value.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 4 });
+  }
+
+  function formatRate(target, value) {
+    if (target === 'JPY') return value.toFixed(2);
+    return value.toFixed(4);
+  }
+
+  function updateConverter() {
+    if (!ratesData) return;
+    const base = document.getElementById('from-currency').value;
+    const rawInput = document.getElementById('amount-input').value;
+    const amount = parseFloat(rawInput);
+    const area = document.getElementById('result-area');
+    const feeEnabled = document.getElementById('fee-enabled').checked;
+    const feePercent = parseFloat(document.getElementById('fee-percent').value) || 0;
+
+    if (!rawInput || isNaN(amount) || amount < 0) {
+      area.innerHTML = '';
+      return;
+    }
+
+    const results = CURRENCIES.filter(c => c.code !== base);
+    const feeMultiplier = feeEnabled ? (1 + feePercent / 100) : 1;
+
+    area.innerHTML = results.map(target => {
+      const rate = ratesData[base][target.code];
+      const baseConverted = amount * rate;
+      const converted = baseConverted * feeMultiplier;
+      const feeAmount = converted - baseConverted;
+
+      const feeHtml = feeEnabled
+        ? `<div class="result-sub-fee">手数料 +${formatAmount(target.code, feeAmount)} ${target.code}（${feePercent}%）</div>`
+        : '';
+
+      return `
+        <div class="result-card">
+          <div class="result-label">${target.flag} ${target.name} (${target.code})${feeEnabled ? ' <span class="fee-badge">手数料込み</span>' : ''}</div>
+          <div class="result-value">${formatAmount(target.code, converted)} <span style="font-size:0.85rem;font-weight:400">${target.code}</span></div>
+          <div class="result-sub">1 ${base} = ${formatRate(target.code, rate)} ${target.code}</div>
+          ${feeHtml}
+        </div>
+      `;
+    }).join('');
+  }
+
+  async function fetchRates() {
+    const btn = document.getElementById('reload-btn');
+    btn.disabled = true;
+    btn.textContent = '取得中...';
+    document.getElementById('updated-at').textContent = '読み込み中...';
+
+    try {
+      const responses = await Promise.all(
+        CURRENCIES.map(c =>
+          fetch(`https://open.er-api.com/v6/latest/${c.code}`)
+            .then(r => r.json())
+        )
+      );
+
+      ratesData = {};
+      CURRENCIES.forEach((c, i) => {
+        ratesData[c.code] = {};
+        CURRENCIES.forEach(t => {
+          ratesData[c.code][t.code] = responses[i].rates[t.code];
+        });
+        ratesData[c.code][c.code] = 1;
+      });
+
+      const date = new Date(responses[0].time_last_update_utc).toLocaleDateString('ja-JP');
+
+      // 換算セクション表示
+      document.getElementById('converter').style.display = '';
+      document.getElementById('rate-section-title').style.display = '';
+
+      // カード生成
+      const grid = document.createElement('div');
+      grid.className = 'grid';
+
+      CURRENCIES.forEach(base => {
+        const card = document.createElement('div');
+        card.className = 'card';
+
+        const header = document.createElement('div');
+        header.className = 'card-header';
+        header.innerHTML = `
+          <span class="flag">${base.flag}</span>
+          <div>
+            <div class="currency-name">${base.name}</div>
+            <div class="currency-code">1 ${base.code} =</div>
+          </div>
+        `;
+        card.appendChild(header);
+
+        CURRENCIES.forEach(target => {
+          if (target.code === base.code) return;
+          const row = document.createElement('div');
+          row.className = 'rate-row';
+          const value = ratesData[base.code][target.code];
+          row.innerHTML = `
+            <span class="rate-label">${target.flag} ${target.name}</span>
+            <span class="rate-value">${formatRate(target.code, value)} ${target.code}</span>
+          `;
+          card.appendChild(row);
+        });
+
+        grid.appendChild(card);
+      });
+
+      document.getElementById('content').innerHTML = '';
+      document.getElementById('content').appendChild(grid);
+      document.getElementById('updated-at').textContent = `最終更新: ${date}（ECB基準レート）`;
+
+      // 入力イベント
+      document.getElementById('amount-input').addEventListener('input', updateConverter);
+      document.getElementById('from-currency').addEventListener('change', updateConverter);
+      document.getElementById('fee-percent').addEventListener('input', updateConverter);
+      document.getElementById('fee-enabled').addEventListener('change', () => {
+        const enabled = document.getElementById('fee-enabled').checked;
+        document.getElementById('fee-input-group').classList.toggle('disabled', !enabled);
+        updateConverter();
+      });
+
+    } catch (e) {
+      document.getElementById('content').innerHTML = `<div class="error">データの取得に失敗しました。ネットワーク接続を確認してください。</div>`;
+      document.getElementById('updated-at').textContent = '取得失敗';
+    }
+
+    btn.disabled = false;
+    btn.textContent = '更新';
+  }
+
+  fetchRates();
+</script>
+</body>
+</html>
